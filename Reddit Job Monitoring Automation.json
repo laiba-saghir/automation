@@ -1,0 +1,639 @@
+{
+  "name": "Reddit Job Monitoring Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "id": "2e921d0f-81a2-410f-a5e7-f6af4056ff4c",
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1616,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One HTTP response per subreddit -> turn it into one item per post\nconst output = [];\n\nfor (const item of items) {\n  const posts = item.json?.data?.children || [];\n  for (const post of posts) {\n    const p = post.data;\n    output.push({\n      json: {\n        postId: p.id,\n        title: p.title,\n        subreddit: p.subreddit,\n        author: p.author,\n        url: 'https://www.reddit.com' + p.permalink,\n        description: (p.selftext || '').slice(0, 500),\n        upvotes: p.score,\n        numComments: p.num_comments,\n        createdAt: new Date(p.created_utc * 1000).toISOString()\n      }\n    });\n  }\n}\n\nreturn output;"
+      },
+      "id": "368f62cb-4ec6-4096-bc04-2461af65616b",
+      "name": "Flatten & Extract Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -944,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Edit this list any time to change which jobs get through\nconst KEYWORDS = [\n  'laravel', 'php', 'web developer', 'full stack', 'fullstack',\n  'react', 'next.js', 'nextjs', 'wordpress', 'ui/ux', 'ux/ui',\n  'figma', 'web design', 'graphic designer'\n];\n\nconst matched = [];\nfor (const item of items) {\n  const haystack = `${item.json.title} ${item.json.description}`.toLowerCase();\n  const hit = KEYWORDS.find(k => haystack.includes(k));\n  if (hit) {\n    matched.push({ json: { ...item.json, matchedKeyword: hit } });\n  }\n}\nreturn matched;"
+      },
+      "id": "9a286259-ee7d-4520-851a-3ba0d3060d41",
+      "name": "Keyword Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -720,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.postId }}",
+        "options": {}
+      },
+      "id": "085acab9-630a-498b-81b8-e8b429670105",
+      "name": "Skip Already-Seen Posts",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        -496,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model: 'gpt-4o-mini',messages: [{role: 'system', content: 'You screen Reddit posts for a Laravel/PHP/React/WordPress/UI-UX freelance web dev & design service. Reply with ONLY compact JSON, no extra text: {\\\"relevanceScore\\\": 0-100, \\\"summary\\\": \\\"one short sentence\\\"}'},{role: 'user', content: 'Title: ' + $json.title + '\\nDescription: ' + $json.description}],temperature: 0.2}) }}",
+        "options": {}
+      },
+      "id": "d34a83d6-64eb-42fe-ae63-dfb8533940cf",
+      "name": "AI Relevance Check (Optional)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -272,
+        752
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "WkxyHDdwFLHdKpqa",
+          "name": "OpenAI account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bring back the original post fields (the HTTP node above only\n// outputs OpenAI's response) and merge in the AI score.\nconst original = $('Skip Already-Seen Posts').all();\nconst results = [];\n\nfor (let i = 0; i < items.length; i++) {\n  const post = original[i].json;\n  let score = '';\n  let summary = '';\n  try {\n    const raw = items[i].json.choices[0].message.content;\n    const parsed = JSON.parse(raw);\n    score = parsed.relevanceScore;\n    summary = parsed.summary;\n  } catch (e) {\n    // AI call failed or returned bad JSON - fail OPEN, keep the post\n  }\n  const passesAiFilter = (score === '') || (score >= 40);\n  results.push({ json: { ...post, aiRelevanceScore: score, aiSummary: summary, passesAiFilter } });\n}\nreturn results;"
+      },
+      "id": "a8cad2bf-a40c-4efe-9c62-472801b68002",
+      "name": "Parse AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -48,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "3437fcc7-ad00-47a1-a28c-1bf36d21c859",
+              "leftValue": "={{ $json.passesAiFilter }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b03b6592-3ced-49ae-8b30-4f376d685b34",
+      "name": "AI Relevance Gate (Optional)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        176,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c",
+          "mode": "list",
+          "cachedResultName": "REDDIT TASK 4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "JOBS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Post ID"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "018266c8-435a-47a5-b896-c595a3a7c5b1",
+      "name": "Save New Job Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        400,
+        688
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "H36L6Q8DMgkzun6D",
+          "name": "Google Sheets OAuth2 API"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "8930662245",
+        "text": "=🆕 *New Job Lead*\n\n*Title:* {{ $json.title }}\n*Subreddit:* r/{{ $json.subreddit }}\n*Matched:* {{ $json.matchedKeyword }}\n*Link:* {{ $json.url }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "07f7b440-97e4-4de9-819a-b0dd27eee98e",
+      "name": "Notify New Lead",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        624,
+        608
+      ],
+      "webhookId": "36312211-529a-4b3f-a326-1a3695159859",
+      "credentials": {
+        "telegramApi": {
+          "id": "fYEGQY26YzcH2ZoS",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns whatever an error output gives us into a clean log row\nreturn items.map(item => {\n  const err = item.json.error || item.json;\n  return {\n    json: {\n      timestamp: new Date().toISOString(),\n      node: (item.json.error && item.json.error.node && item.json.error.node.name) || 'unknown',\n      errorMessage: (err && err.message) ? err.message : JSON.stringify(item.json).slice(0, 300)\n    }\n  };\n});"
+      },
+      "id": "3d0c97ea-c21d-4ae9-98b5-14f766554851",
+      "name": "Format Error Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c",
+          "mode": "list",
+          "cachedResultName": "REDDIT TASK 4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1481165080,
+          "mode": "list",
+          "cachedResultName": "ERROS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c/edit#gid=1481165080"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "node": "={{ $json.node }}",
+            "errorMessage": "={{ $json.errorMessage }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "node",
+              "displayName": "node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "errorMessage",
+              "displayName": "errorMessage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "fd80740a-a62b-4c3f-ab39-6b1b75a17a51",
+      "name": "Log Error",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1072,
+        752
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "H36L6Q8DMgkzun6D",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://www.reddit.com/r/forhire/new/.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1392,
+        464
+      ],
+      "id": "f020d2f3-761a-4c59-bd22-e6cd9d098a25",
+      "name": "rss-forhire"
+    },
+    {
+      "parameters": {
+        "url": "https://www.reddit.com/r/hiring/new/.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1392,
+        272
+      ],
+      "id": "69b6a19d-2959-43a5-bf41-9a36a1f5b4db",
+      "name": "rss-hiring"
+    },
+    {
+      "parameters": {
+        "url": "https://old.reddit.com/r/slavelabour/new/.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1392,
+        656
+      ],
+      "id": "138fb926-104e-4210-b885-9592cda0b71f",
+      "name": "rss-salvelabour"
+    },
+    {
+      "parameters": {
+        "url": "https://www.reddit.com/r/jobs/new/.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1392,
+        1040
+      ],
+      "id": "04f1f652-b448-45ae-99e2-3e493c2a6900",
+      "name": "rss-jobs"
+    },
+    {
+      "parameters": {
+        "url": "https://www.reddit.com/r/freelance_forhire/.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1392,
+        1232
+      ],
+      "id": "d5c66ee7-7998-4417-a135-44f40fc610fb",
+      "name": "rss-freelance_forehire"
+    },
+    {
+      "parameters": {
+        "url": "https://www.reddit.com/r/webdeveloperjobs/new/.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1392,
+        848
+      ],
+      "id": "69f230cf-66d0-4676-ab64-f60b5ba2fd08",
+      "name": "RSS - WebDeveloperJobs"
+    },
+    {
+      "parameters": {
+        "numberInputs": 6
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1168,
+        688
+      ],
+      "id": "60626134-6037-4ca9-a43e-71ab3bb9e555",
+      "name": "Merge"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [
+        [
+          {
+            "node": "rss-hiring",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "rss-forhire",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "rss-salvelabour",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS - WebDeveloperJobs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "rss-jobs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "rss-freelance_forehire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flatten & Extract Fields": {
+      "main": [
+        [
+          {
+            "node": "Keyword Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keyword Filter": {
+      "main": [
+        [
+          {
+            "node": "Skip Already-Seen Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip Already-Seen Posts": {
+      "main": [
+        [
+          {
+            "node": "AI Relevance Check (Optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Relevance Check (Optional)": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Response": {
+      "main": [
+        [
+          {
+            "node": "AI Relevance Gate (Optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Relevance Gate (Optional)": {
+      "main": [
+        [
+          {
+            "node": "Save New Job Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save New Job Lead": {
+      "main": [
+        [
+          {
+            "node": "Notify New Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify New Lead": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Format Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Log": {
+      "main": [
+        [
+          {
+            "node": "Log Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-forhire": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-hiring": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "rss-salvelabour": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "rss-jobs": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "rss-freelance_forehire": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "RSS - WebDeveloperJobs": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 5
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Flatten & Extract Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "37b50a6a-989f-4b4b-b6ab-ab97baa0a5ba",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9f45ea004a8719a16829b0a61d3554f7918a9f272ab97cc51535d06a11be9677"
+  },
+  "nodeGroups": [],
+  "id": "0vqr24wx7hcC7ptY",
+  "tags": []
+}

@@ -1,0 +1,666 @@
+{
+  "name": "WhatsApp Enterprise Nested-Menu Bot (Production-Ready)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-bot-webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "b1838fba-86b2-4d4f-9e71-73578f94947c",
+      "name": "WhatsApp Core Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -448,
+        272
+      ],
+      "webhookId": "e097b3a2-59d6-4766-b54e-3914ff388f2a"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.query['hub.mode'] }}",
+              "value2": "subscribe"
+            }
+          ]
+        }
+      },
+      "id": "40e01670-3c2d-4500-ada5-9add252b858a",
+      "name": "Is Meta Verification Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}",
+        "options": {}
+      },
+      "id": "c9f1027e-fccc-4ec0-8226-435c11c8e019",
+      "name": "Respond to Meta Verification",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get"
+      },
+      "id": "0f50686c-dbed-4851-ad22-fa83d1cf96d5",
+      "name": "Fetch Robust Session State",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        0,
+        272
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $node[\"Fetch Robust Session State\"].json.current_level }}"
+            }
+          ]
+        }
+      },
+      "id": "f19b9c40-b371-4f87-8f5d-c6ae1e8cc735",
+      "name": "Check Session Presence",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        224,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "current_level",
+              "value": "0"
+            },
+            {
+              "name": "path_history",
+              "value": "Home"
+            },
+            {
+              "name": "session_status",
+              "value": "active"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "83f594d1-9675-4b6b-8f4f-709f77b94668",
+      "name": "Initialize Clean Profile State",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        448,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $node[\"Fetch Robust Session State\"].json.session_status }}",
+              "value2": "paused_by_human"
+            }
+          ]
+        }
+      },
+      "id": "bc7f3001-c4e1-4575-8017-75081052ea35",
+      "name": "Is Agent Live Handoff Active?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        448,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "{\"status\": \"ignored\", \"reason\": \"human agent active\"}",
+        "options": {}
+      },
+      "id": "6b8c4e87-e7b5-45b6-b3b9-7acee154eeb6",
+      "name": "Silently Drop (Agent Connected)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        672,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $node[\"WhatsApp Core Webhook\"].json.body.entry[0].changes[0].value.messages[0].interactive.button_reply.title || $node[\"WhatsApp Core Webhook\"].json.body.entry[0].changes[0].value.messages[0].text.body }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "Main Menu"
+            },
+            {
+              "value2": "Back",
+              "output": 1
+            },
+            {
+              "value2": "Skip to Shop",
+              "output": 2
+            },
+            {
+              "value2": "Talk to agent",
+              "output": 3
+            }
+          ]
+        },
+        "fallbackOutput": 4
+      },
+      "id": "15a09da6-95fe-45f0-9e2f-1464f7bb98df",
+      "name": "Intercept Core Commands Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [
+        704,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "current_level",
+              "value": "0"
+            },
+            {
+              "name": "path_history",
+              "value": "Home"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d19a4590-e350-44bc-a247-db32f8e742b5",
+      "name": "Execute Main Menu Reset",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        992,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "let currentLevel = parseInt($node[\"Fetch Robust Session State\"].json.current_level || 0);\nlet pathHistory = $node[\"Fetch Robust Session State\"].json.path_history || \"Home\";\n\nif (currentLevel > 0) {\n  currentLevel = currentLevel - 1;\n  let pathArr = pathHistory.split(\" > \");\n  pathArr.pop();\n  pathHistory = pathArr.join(\" > \");\n} else {\n  currentLevel = 0;\n  pathHistory = \"Home\";\n}\n\nreturn { current_level: currentLevel.toString(), path_history: pathHistory };"
+      },
+      "id": "3cd8afa8-e7a9-4a8a-9ea7-5f90ece9a3a8",
+      "name": "Execute Deep Back Navigation Engine",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        992,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "current_level",
+              "value": "4"
+            },
+            {
+              "name": "path_history",
+              "value": "Home > FastTrack"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "99acec70-733b-472d-8395-44b053db20c7",
+      "name": "Execute Skip to Shop Direct Loop",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        992,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "session_status",
+              "value": "paused_by_human"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c900b738-30ca-4c8b-8de3-7c6701ef174f",
+      "name": "Route Intercept Agent Transfer State",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        992,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $node[\"Fetch Robust Session State\"].json.current_level || \"0\" }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "0"
+            },
+            {
+              "value2": "1",
+              "output": 1
+            },
+            {
+              "value2": "2",
+              "output": 2
+            },
+            {
+              "value2": "3",
+              "output": 3
+            }
+          ]
+        },
+        "fallbackOutput": 0
+      },
+      "id": "1fd3cb93-b980-4cc2-9dde-2966edae441a",
+      "name": "Dynamic Hierarchy Depth Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [
+        992,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getRows"
+      },
+      "id": "0374d115-ddc1-438f-93aa-7c335e20db56",
+      "name": "Query Dynamic Database Menu Context",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert"
+      },
+      "id": "e61ac907-acb1-42d5-945c-29f480e85255",
+      "name": "Commit Transactional State Session",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $node[\"Commit Transactional State Session\"].json.current_level }}",
+              "value2": "4"
+            }
+          ]
+        }
+      },
+      "id": "12726361-7571-45f4-a939-b7796958368f",
+      "name": "Is Destination Target Met?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1920,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v17.0/YOUR_PHONE_NUMBER_ID/messages",
+        "authentication": "predefined",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"recipient_type\": \"individual\",\n  \"to\": \"{{ $node[\"WhatsApp Core Webhook\"].json.body.entry[0].changes[0].value.messages[0].from }}\",\n  \"type\": \"interactive\",\n  \"interactive\": {\n    \"type\": \"button\",\n    \"header\": { \"type\": \"text\", \"text\": \"Checkout Secure Link\" },\n    \"body\": { \"text\": \"Your custom link is active! Tracked via UTM configuration profile:\" },\n    \"action\": {\n      \"buttons\": [\n        {\n          \"type\": \"reply\",\n          \"reply\": {\n            \"id\": \"checkout\",\n            \"title\": \"Go to Shop 🛒\"\n          }\n        }\n      ]\n    }\n  }\n}",
+        "options": {}
+      },
+      "id": "323a512e-915b-4ab7-a50d-755be9318e64",
+      "name": "Transmit Personalized UTM Target Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        2192,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v17.0/YOUR_PHONE_NUMBER_ID/messages",
+        "authentication": "predefined",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"recipient_type\": \"individual\",\n  \"to\": \"{{ $node[\"WhatsApp Core Webhook\"].json.body.entry[0].changes[0].value.messages[0].from }}\",\n  \"type\": \"interactive\",\n  \"interactive\": {\n    \"type\": \"button\",\n    \"body\": {\n      \"text\": \"Current: {{ $node[\"Commit Transactional State Session\"].json.path_history }}\\n\\nKindly select from the options below:\"\n    },\n    \"action\": {\n      \"buttons\": [\n        { \"type\": \"reply\", \"reply\": { \"id\": \"btn_1\", \"title\": \"Continue Browsing\" } },\n        { \"type\": \"reply\", \"reply\": { \"id\": \"main_menu\", \"title\": \"Main Menu\" } }\n      ]\n    }\n  }\n}",
+        "options": {}
+      },
+      "id": "f028b9fe-3c02-4888-8053-2cd6dbe60748",
+      "name": "Transmit Dynamic Render Menu",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        2192,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "allExecutionData",
+        "options": {}
+      },
+      "id": "45a42d28-0b9b-47c8-b39f-e721b98a5b93",
+      "name": "Close Connection Gracefully",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        2512,
+        624
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "5c00fe3f-214b-4d50-9566-8f25beaab9db",
+      "name": "Global Workflow Error Handler Catch",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -448,
+        768
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "WhatsApp Core Webhook": {
+      "main": [
+        [
+          {
+            "node": "Is Meta Verification Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Meta Verification Request?": {
+      "main": [
+        [
+          {
+            "node": "Respond to Meta Verification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Robust Session State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Robust Session State": {
+      "main": [
+        [
+          {
+            "node": "Check Session Presence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Session Presence": {
+      "main": [
+        [
+          {
+            "node": "Initialize Clean Profile State",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Agent Live Handoff Active?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initialize Clean Profile State": {
+      "main": [
+        [
+          {
+            "node": "Intercept Core Commands Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Agent Live Handoff Active?": {
+      "main": [
+        [
+          {
+            "node": "Silently Drop (Agent Connected)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Intercept Core Commands Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intercept Core Commands Router": {
+      "main": [
+        [
+          {
+            "node": "Execute Main Menu Reset",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute Deep Back Navigation Engine",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute Skip to Shop Direct Loop",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route Intercept Agent Transfer State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Main Menu Reset": {
+      "main": [
+        [
+          {
+            "node": "Commit Transactional State Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Deep Back Navigation Engine": {
+      "main": [
+        [
+          {
+            "node": "Commit Transactional State Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Skip to Shop Direct Loop": {
+      "main": [
+        [
+          {
+            "node": "Commit Transactional State Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Intercept Agent Transfer State": {
+      "main": [
+        [
+          {
+            "node": "Commit Transactional State Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dynamic Hierarchy Depth Router": {
+      "main": [
+        [
+          {
+            "node": "Query Dynamic Database Menu Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Dynamic Database Menu Context": {
+      "main": [
+        [
+          {
+            "node": "Commit Transactional State Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Commit Transactional State Session": {
+      "main": [
+        [
+          {
+            "node": "Is Destination Target Met?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Destination Target Met?": {
+      "main": [
+        [
+          {
+            "node": "Transmit Personalized UTM Target Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Transmit Dynamic Render Menu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transmit Personalized UTM Target Message": {
+      "main": [
+        [
+          {
+            "node": "Close Connection Gracefully",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transmit Dynamic Render Menu": {
+      "main": [
+        [
+          {
+            "node": "Close Connection Gracefully",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d79a5cba-980b-4f16-80e4-a6e0319ebf72",
+  "meta": {
+    "instanceId": "9f45ea004a8719a16829b0a61d3554f7918a9f272ab97cc51535d06a11be9677"
+  },
+  "nodeGroups": [],
+  "id": "8uR0NyicI6TMis7m",
+  "tags": []
+}

@@ -1,0 +1,243 @@
+{
+  "name": "Meta Ads → WhatsApp → Decision Router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "whatsapp-webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-verify",
+      "name": "1a. Verify Webhook (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 100],
+      "notes": "Meta hits this ONE TIME when you set up the webhook in Meta App Dashboard, to confirm you own the endpoint."
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{$json[\"query\"][\"hub.challenge\"]}}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-verify",
+      "name": "1b. Return hub.challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [420, 100],
+      "notes": "IMPORTANT: In Meta dashboard, set 'Verify Token' to any string, e.g. MY_SECRET_123 — then check it matches $json.query['hub.verify_token'] before responding (add an IF node here for security)."
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-webhook",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-message",
+      "name": "2. Receive WhatsApp Message (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300],
+      "notes": "This fires every time a customer sends a WhatsApp message. Responds 200 OK immediately so Meta doesn't retry."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pull out the important fields from WhatsApp's messy payload\nconst body = $input.first().json.body;\nconst entry = body.entry?.[0];\nconst change = entry?.changes?.[0]?.value;\nconst message = change?.messages?.[0];\n\nif (!message) {\n  // No actual message (could be a status update like 'delivered') - stop here\n  return [];\n}\n\nconst text = (message.text?.body || '').toLowerCase().trim();\nconst from = message.from; // customer's phone number\nconst name = change?.contacts?.[0]?.profile?.name || 'Unknown';\n\nreturn [{\n  json: {\n    phone: from,\n    name: name,\n    message_text: text,\n    raw_message: message\n  }\n}];"
+      },
+      "id": "extract-data",
+      "name": "3. Extract Message Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.message_text}}",
+                    "rightValue": "order",
+                    "operator": { "type": "string", "operation": "contains" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputKey": "order"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.message_text}}",
+                    "rightValue": "buy",
+                    "operator": { "type": "string", "operation": "contains" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputKey": "buy"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.message_text}}",
+                    "rightValue": "price",
+                    "operator": { "type": "string", "operation": "contains" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputKey": "price"
+            }
+          ]
+        },
+        "fallbackOutput": "default",
+        "options": {}
+      },
+      "id": "switch-router",
+      "name": "4. Decision Node (Switch by Keyword)",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [640, 300],
+      "notes": "order -> WooCommerce | buy -> Shopify | price -> Google Sheets | anything else -> MySQL"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{'https://YOUR-STORE.com/wp-json/wc/v3/orders?search=' + $json.phone}}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "wooCommerceApi",
+        "options": {}
+      },
+      "id": "woocommerce-node",
+      "name": "5a. WooCommerce - Get Order",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 100],
+      "notes": "PAID: no, WooCommerce REST API is free. You just need Consumer Key/Secret from WooCommerce > Settings > Advanced > REST API."
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://YOUR-STORE.myshopify.com/admin/api/2024-01/orders.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyApi",
+        "options": {}
+      },
+      "id": "shopify-node",
+      "name": "5b. Shopify - Get Order",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 250],
+      "notes": "PAID: Shopify store itself needs a paid plan, but the Admin API access is included free with your plan (use a Custom App access token)."
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": { "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "value": "Prices" },
+        "options": {}
+      },
+      "id": "sheets-node",
+      "name": "5c. Google Sheets - Price List",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [900, 400],
+      "notes": "FREE: Google Sheets API is completely free. Just connect your Google account via OAuth2 credential in n8n."
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "leads",
+        "columns": "phone, name, message_text, created_at",
+        "additionalFields": {}
+      },
+      "id": "mysql-node",
+      "name": "5d. MySQL - Log General Lead",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [900, 550],
+      "notes": "FREE: MySQL itself is free/open-source. You just pay for hosting if it's on a cloud server (or run it free locally)."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Combine whichever branch ran into one reply message + phone number\nconst item = $input.first().json;\nlet replyText = 'Thanks for reaching out! Our team will contact you shortly.';\n\n// Customize per branch if needed - you can check which node ran\nreturn [{\n  json: {\n    phone: item.phone || item.from,\n    reply_text: replyText\n  }\n}];"
+      },
+      "id": "prepare-reply",
+      "name": "6. Prepare Reply Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1150, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v19.0/YOUR_PHONE_NUMBER_ID/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer YOUR_WHATSAPP_ACCESS_TOKEN" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"messaging_product\": \"whatsapp\",\n  \"to\": $json.phone,\n  \"type\": \"text\",\n  \"text\": { \"body\": $json.reply_text }\n} }}",
+        "options": {}
+      },
+      "id": "send-whatsapp-reply",
+      "name": "7. Send WhatsApp Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1370, 300],
+      "notes": "FREE to call (Service window reply). Uses Meta Graph API - needs Permanent Access Token from Meta App > WhatsApp > API Setup."
+    }
+  ],
+  "connections": {
+    "1a. Verify Webhook (GET)": {
+      "main": [[{ "node": "1b. Return hub.challenge", "type": "main", "index": 0 }]]
+    },
+    "2. Receive WhatsApp Message (POST)": {
+      "main": [[{ "node": "3. Extract Message Data", "type": "main", "index": 0 }]]
+    },
+    "3. Extract Message Data": {
+      "main": [[{ "node": "4. Decision Node (Switch by Keyword)", "type": "main", "index": 0 }]]
+    },
+    "4. Decision Node (Switch by Keyword)": {
+      "main": [
+        [{ "node": "5a. WooCommerce - Get Order", "type": "main", "index": 0 }],
+        [{ "node": "5b. Shopify - Get Order", "type": "main", "index": 0 }],
+        [{ "node": "5c. Google Sheets - Price List", "type": "main", "index": 0 }],
+        [{ "node": "5d. MySQL - Log General Lead", "type": "main", "index": 0 }]
+      ]
+    },
+    "5a. WooCommerce - Get Order": {
+      "main": [[{ "node": "6. Prepare Reply Message", "type": "main", "index": 0 }]]
+    },
+    "5b. Shopify - Get Order": {
+      "main": [[{ "node": "6. Prepare Reply Message", "type": "main", "index": 0 }]]
+    },
+    "5c. Google Sheets - Price List": {
+      "main": [[{ "node": "6. Prepare Reply Message", "type": "main", "index": 0 }]]
+    },
+    "5d. MySQL - Log General Lead": {
+      "main": [[{ "node": "6. Prepare Reply Message", "type": "main", "index": 0 }]]
+    },
+    "6. Prepare Reply Message": {
+      "main": [[{ "node": "7. Send WhatsApp Reply", "type": "main", "index": 0 }]]
+    }
+  }
+}

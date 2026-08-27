@@ -1,0 +1,296 @@
+{
+  "name": "Multi-Page Product Scraper (with Dedupe -> Google Sheets)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "0cd5f418-d83e-42bf-b33e-651310483fca",
+      "name": "When clicking Test workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reset state for a fresh run. Change the starting URL below to your target site's first listing page.\nconst staticData = $getWorkflowStaticData('global');\nstaticData.products = [];\nstaticData.page = 1;\n\nreturn [\n  {\n    json: {\n      url: 'https://books.toscrape.com/catalogue/page-1.html'\n    }\n  }\n];"
+      },
+      "id": "8abb3c44-9543-40de-87d1-d12deb5f6fa8",
+      "name": "Init",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "f2ea1d60-2ab1-4a32-8479-42498b441465",
+      "name": "Fetch Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "names",
+              "cssSelector": "article.product_pod h3 a",
+              "returnValue": "attribute",
+              "attribute": "title",
+              "returnArray": true
+            },
+            {
+              "key": "prices",
+              "cssSelector": "article.product_pod p.price_color",
+              "returnArray": true
+            },
+            {
+              "key": "ratings",
+              "cssSelector": "article.product_pod p.star-rating",
+              "returnValue": "attribute",
+              "attribute": "class",
+              "returnArray": true
+            },
+            {
+              "key": "stocks",
+              "cssSelector": "article.product_pod p.instock.availability",
+              "returnArray": true
+            },
+            {
+              "key": "nextPage",
+              "cssSelector": "li.next a",
+              "returnValue": "attribute",
+              "attribute": "href",
+              "returnArray": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4cfcacc7-7a30-48ea-a07f-4f6a5d561374",
+      "name": "Extract Fields",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        0
+      ],
+      "notesInFlow": false,
+      "notes": "Adjust the 4 CSS selectors above to match your target site's product card markup (Name, Price, Rating, Stock) plus the 'next page' link selector."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Zips extracted arrays into product objects, accumulates them, and decides whether to keep looping.\nconst data = $input.first().json;\nconst names = data.names || [];\nconst prices = data.prices || [];\nconst ratings = data.ratings || [];\nconst stocks = data.stocks || [];\nconst nextPageArr = data.nextPage || [];\n\nconst staticData = $getWorkflowStaticData('global');\nif (!staticData.products) staticData.products = [];\n\nconst ratingMap = { One: 1, Two: 2, Three: 3, Four: 4, Five: 5 };\n\nfor (let i = 0; i < names.length; i++) {\n  const rawRating = (ratings[i] || '').replace('star-rating', '').trim();\n  staticData.products.push({\n    name: (names[i] || '').trim(),\n    price: (prices[i] || '').trim(),\n    rating: ratingMap[rawRating] !== undefined ? ratingMap[rawRating] : rawRating,\n    stock: (stocks[i] || '').replace(/\\s+/g, ' ').trim()\n  });\n}\n\nconst hasMore = nextPageArr.length > 0;\nconst nextUrl = hasMore\n  ? 'https://books.toscrape.com/catalogue/' + nextPageArr[0]\n  : null;\n\nstaticData.page = (staticData.page || 1) + 1;\n\nreturn [\n  {\n    json: {\n      hasMore,\n      url: nextUrl,\n      pageJustScraped: staticData.page - 1,\n      totalCollectedSoFar: staticData.products.length\n    }\n  }\n];"
+      },
+      "id": "33d89328-bd00-40e3-b141-4aaf98ab14ca",
+      "name": "Process Page & Check Next",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond1",
+              "leftValue": "={{ $json.hasMore }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4387cd35-2218-47a7-b762-c2d1578d2985",
+      "name": "IF: Has More Pages?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1104,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Remove duplicate products (by name + price) before saving.\nconst staticData = $getWorkflowStaticData('global');\nconst products = staticData.products || [];\n\nconst seen = new Set();\nconst deduped = [];\n\nfor (const p of products) {\n  const key = `${p.name}|${p.price}`.toLowerCase();\n  if (!seen.has(key)) {\n    seen.add(key);\n    deduped.push(p);\n  }\n}\n\nreturn deduped.map(p => ({ json: p }));"
+      },
+      "id": "65a45f13-7894-4550-b8fb-fd72ec4a9179",
+      "name": "Dedupe Products",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1ACa0LFoTeF00hDyeWk3lr-AOa0hD3aO6ZzGb7HBrlLs/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ACa0LFoTeF00hDyeWk3lr-AOa0hD3aO6ZzGb7HBrlLs/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "26938335-55c4-4855-8ba6-740f81c5b6dc",
+      "name": "Save to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1552,
+        160
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "H36L6Q8DMgkzun6D",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking Test workflow": {
+      "main": [
+        [
+          {
+            "node": "Init",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init": {
+      "main": [
+        [
+          {
+            "node": "Fetch Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Page": {
+      "main": [
+        [
+          {
+            "node": "Extract Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Fields": {
+      "main": [
+        [
+          {
+            "node": "Process Page & Check Next",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Page & Check Next": {
+      "main": [
+        [
+          {
+            "node": "IF: Has More Pages?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Has More Pages?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dedupe Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedupe Products": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8809060f-9708-4cb5-bbd5-03e87bfa2ee0",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9f45ea004a8719a16829b0a61d3554f7918a9f272ab97cc51535d06a11be9677"
+  },
+  "nodeGroups": [],
+  "id": "Lu59kgA6psEaWJUQ",
+  "tags": []
+}

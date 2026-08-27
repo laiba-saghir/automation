@@ -1,0 +1,1837 @@
+{
+  "name": "Reddit Job Monitoring Automation (Fixed)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "id": "096cb307-f307-4cd2-81a6-5caea4e8f448",
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -656,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfor (const item of items) {\n  const p = item.json;\n\n  // Skip anything that isn't real RSS post data (e.g. a subreddit that failed to fetch)\n  if (!p || !p.link) {\n    continue;\n  }\n\n  // Pull subreddit name out of the link, e.g. .../r/forhire/comments/...\n  const subredditMatch = p.link.match(/\\/r\\/([^/]+)\\//);\n  const subreddit = subredditMatch ? subredditMatch[1] : '';\n\n  // Clean up the description (RSS adds \"submitted by ... [link] [comments]\" junk at the end)\n  let description = p.contentSnippet || '';\n  description = description.split('submitted by')[0].trim().slice(0, 500);\n\n  output.push({\n    json: {\n      postId: p.id,\n      title: p.title,\n      subreddit: subreddit,\n      author: (p.author || '').replace('/u/', ''),\n      url: p.link,\n      description: description,\n      upvotes: '',\n      numComments: '',\n      createdAt: p.isoDate\n    }\n  });\n}\n\nreturn output;"
+      },
+      "id": "36661b20-b270-469e-9a29-1fa351b1cd7a",
+      "name": "Flatten & Extract Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Subreddits where every post is inherently a job/gig listing\nconst JOB_LISTING_SUBS = ['forhire', 'hiring', 'jobs', 'freelance_forhire', 'slavelabour'];\n\n// Tech/stack keywords - used to catch relevant leads in job-listing subs\nconst TECH_KEYWORDS = [\n  'laravel', 'php', 'web developer', 'full stack', 'fullstack',\n  'react', 'next.js', 'nextjs', 'vue', 'node.js', 'nodejs',\n  'wordpress', 'shopify', 'n8n', 'automation', 'workflow automation',\n  'zapier', 'make.com', 'integromat', 'api integration',\n  'ui/ux', 'ux/ui', 'figma', 'web design', 'graphic designer',\n  'frontend', 'front-end', 'backend', 'back-end', 'javascript', 'remote js'\n];\n\n// Hiring-intent phrases - used for niche tech subs (webdev, n8n, automation, wordpress,\n// shopify, laravel, remotejs) to confirm a post is an actual job/gig, not a tutorial/discussion\nconst HIRING_KEYWORDS = [\n  'hiring', 'looking for', 'need a', 'seeking', 'looking to hire',\n  'job opening', 'now hiring', 'paid gig', 'contract work',\n  'freelancer needed', 'budget', 'urgently need', 'need help with',\n  'looking to pay', 'open position', 'we are hiring', 'job offer'\n];\n\nconst matched = [];\nfor (const item of items) {\n  const p = item.json;\n  const haystack = `${p.title} ${p.description}`.toLowerCase();\n  const sub = (p.subreddit || '').toLowerCase();\n\n  let hit = null;\n\n  if (JOB_LISTING_SUBS.includes(sub)) {\n    // every post here is already a job/gig - just match on tech stack\n    hit = TECH_KEYWORDS.find(k => haystack.includes(k));\n  } else {\n    // niche tech community - only pass if it actually reads like a hiring/gig post\n    hit = HIRING_KEYWORDS.find(k => haystack.includes(k));\n  }\n\n  if (hit) {\n    matched.push({ json: { ...p, matchedKeyword: hit } });\n  }\n}\nreturn matched;\n"
+      },
+      "id": "49daddb4-db82-456b-a870-61d48f463078",
+      "name": "Keyword Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.postId }}",
+        "options": {}
+      },
+      "id": "60a7691d-e431-40cb-aa45-9a7a365f3517",
+      "name": "Skip Already-Seen Posts",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c",
+          "mode": "list",
+          "cachedResultName": "REDDIT TASK 4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "JOBS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "postid": "={{ $json.postId }}",
+            "subreddit": "={{ $json.subreddit }}",
+            " title": "={{ $json.title }}",
+            "author": "={{ $json.author }}",
+            "url": "={{ $json.url }}",
+            "description": "={{ $json.description }}",
+            "upvotes": "={{ $json.upvotes }}",
+            "numcomments": "={{ $json.numComments }}",
+            "created at": "={{ $json.createdAt }}"
+          },
+          "matchingColumns": [
+            "Post ID"
+          ],
+          "schema": [
+            {
+              "id": "postid",
+              "displayName": "postid",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": " title",
+              "displayName": " title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subreddit",
+              "displayName": "subreddit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "author",
+              "displayName": "author",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "upvotes",
+              "displayName": "upvotes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "numcomments",
+              "displayName": "numcomments",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "created at",
+              "displayName": "created at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "20579d9f-d5c9-47ba-b541-4b4bfeb848b7",
+      "name": "Save New Job Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1856,
+        848
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "H36L6Q8DMgkzun6D",
+          "name": "Google Sheets OAuth2 API"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns whatever an error output gives us into a clean log row\nreturn items.map(item => {\n  const err = item.json.error || item.json;\n  return {\n    json: {\n      timestamp: new Date().toISOString(),\n      node: (item.json.error && item.json.error.node && item.json.error.node.name) || 'unknown',\n      errorMessage: (err && err.message) ? err.message : JSON.stringify(item.json).slice(0, 300)\n    }\n  };\n});"
+      },
+      "id": "d7bb0904-56dc-418b-9bde-77e7f655e902",
+      "name": "Format Error Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c",
+          "mode": "list",
+          "cachedResultName": "REDDIT TASK 4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1481165080,
+          "mode": "list",
+          "cachedResultName": "ERROS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c/edit#gid=1481165080"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "node": "={{ $json.node }}",
+            "errorMessage": "={{ $json.errorMessage }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "node",
+              "displayName": "node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "errorMessage",
+              "displayName": "errorMessage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "754630a8-680b-4e2b-b02c-28d9ce525e21",
+      "name": "Log Error",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2368,
+        864
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "H36L6Q8DMgkzun6D",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "numberInputs": 12
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        736,
+        704
+      ],
+      "id": "86bc4295-7baa-4085-a12d-e057f9b643bc",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "amount": 4
+      },
+      "id": "0efd781e-6c90-45f9-9d7a-9cbece3bd639",
+      "name": "Wait - rss-hiring",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "f5b24255-6bad-4f41-9353-628f0148e1a9"
+    },
+    {
+      "parameters": {
+        "url": "https://api.rss2json.com/v1/api.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "rss_url",
+              "value": "https://old.reddit.com/r/hiring/new/.rss"
+            },
+            {
+              "name": "api_key",
+              "value": "lodezpmo3aq4izkfqyed9gzcbox2n3nfarjsob0n"
+            },
+            {
+              "name": "count",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "aa413d37-f90f-4c7d-8d41-453f79262247",
+      "name": "rss-hiring",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfunction stripHtml(str) {\n  if (!str) return '';\n  return str\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&amp;/g, '&')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfor (const item of items) {\n  const feedItems = (item.json.items) || [];\n\n  for (const entry of feedItems) {\n    output.push({\n      json: {\n        id: entry.guid || entry.link,\n        title: entry.title || '',\n        link: entry.link || '',\n        author: (entry.author || '').replace('/u/', ''),\n        contentSnippet: stripHtml(entry.description || entry.content || ''),\n        isoDate: entry.pubDate || ''\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "id": "d6e73348-68cb-49f6-90f8-f078b9edf95d",
+      "name": "Parse Feed - rss-hiring",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 8
+      },
+      "id": "48239f2b-4c8a-41ab-a6bc-54fc064f04eb",
+      "name": "Wait - rss-jobs",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        192
+      ],
+      "webhookId": "144f5245-0933-49f2-84d2-cb9706811d27"
+    },
+    {
+      "parameters": {
+        "url": "https://api.rss2json.com/v1/api.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "rss_url",
+              "value": "https://old.reddit.com/r/jobs/new/.rss"
+            },
+            {
+              "name": "api_key",
+              "value": "lodezpmo3aq4izkfqyed9gzcbox2n3nfarjsob0n"
+            },
+            {
+              "name": "count",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fc441389-6878-4b6d-944c-2e140f8e06cf",
+      "name": "rss-jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        192
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfunction stripHtml(str) {\n  if (!str) return '';\n  return str\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&amp;/g, '&')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfor (const item of items) {\n  const feedItems = (item.json.items) || [];\n\n  for (const entry of feedItems) {\n    output.push({\n      json: {\n        id: entry.guid || entry.link,\n        title: entry.title || '',\n        link: entry.link || '',\n        author: (entry.author || '').replace('/u/', ''),\n        contentSnippet: stripHtml(entry.description || entry.content || ''),\n        isoDate: entry.pubDate || ''\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "id": "4b2bcca7-3a52-4005-8eae-ac4e3e57d6e4",
+      "name": "Parse Feed - rss-jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 12
+      },
+      "id": "2a93a599-7acd-4ac4-814a-871f1d82763b",
+      "name": "Wait - rss-freelance_forehire",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        384
+      ],
+      "webhookId": "ab619f6a-da40-47ab-b7c9-a0ac7c9cc755"
+    },
+    {
+      "parameters": {
+        "url": "https://api.rss2json.com/v1/api.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "rss_url",
+              "value": "https://old.reddit.com/r/freelance_forhire/.rss"
+            },
+            {
+              "name": "api_key",
+              "value": "lodezpmo3aq4izkfqyed9gzcbox2n3nfarjsob0n"
+            },
+            {
+              "name": "count",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9e086a76-169c-4db5-ae0b-439bf92257eb",
+      "name": "rss-freelance_forehire",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        400
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfunction stripHtml(str) {\n  if (!str) return '';\n  return str\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&amp;/g, '&')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfor (const item of items) {\n  const feedItems = (item.json.items) || [];\n\n  for (const entry of feedItems) {\n    output.push({\n      json: {\n        id: entry.guid || entry.link,\n        title: entry.title || '',\n        link: entry.link || '',\n        author: (entry.author || '').replace('/u/', ''),\n        contentSnippet: stripHtml(entry.description || entry.content || ''),\n        isoDate: entry.pubDate || ''\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "id": "c6349a76-1706-4ad5-b827-71c584be5f0e",
+      "name": "Parse Feed - rss-freelance_forehire",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 16
+      },
+      "id": "7bbcc089-86c3-465a-87b0-da03e707875f",
+      "name": "Wait - rss-salvelabour",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        576
+      ],
+      "webhookId": "0571ac15-105b-45ae-89af-8cd82d5205b2"
+    },
+    {
+      "parameters": {
+        "url": "https://api.rss2json.com/v1/api.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "rss_url",
+              "value": "https://old.reddit.com/r/slavelabour/new/.rss"
+            },
+            {
+              "name": "api_key",
+              "value": "lodezpmo3aq4izkfqyed9gzcbox2n3nfarjsob0n"
+            },
+            {
+              "name": "count",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "747b734a-d0d8-427b-b825-3c736338ecde",
+      "name": "rss-salvelabour",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        576
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfunction stripHtml(str) {\n  if (!str) return '';\n  return str\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&amp;/g, '&')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfor (const item of items) {\n  const feedItems = (item.json.items) || [];\n\n  for (const entry of feedItems) {\n    output.push({\n      json: {\n        id: entry.guid || entry.link,\n        title: entry.title || '',\n        link: entry.link || '',\n        author: (entry.author || '').replace('/u/', ''),\n        contentSnippet: stripHtml(entry.description || entry.content || ''),\n        isoDate: entry.pubDate || ''\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "id": "c417f75f-5a27-4fb4-8148-b5fb8665ae4b",
+      "name": "Parse Feed - rss-salvelabour",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 20
+      },
+      "id": "e3333eba-7a34-4d20-b57a-e85d89fd734c",
+      "name": "Wait - rss-remotejs",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        768
+      ],
+      "webhookId": "a9fde7aa-266c-4dfd-bb3c-1c8d9c03bd9a"
+    },
+    {
+      "parameters": {
+        "url": "https://api.rss2json.com/v1/api.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "rss_url",
+              "value": "https://old.reddit.com/r/remotejs/new/.rss"
+            },
+            {
+              "name": "api_key",
+              "value": "lodezpmo3aq4izkfqyed9gzcbox2n3nfarjsob0n"
+            },
+            {
+              "name": "count",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e45f09f1-d36e-497e-8509-91b7acdb314b",
+      "name": "rss-remotejs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        768
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfunction stripHtml(str) {\n  if (!str) return '';\n  return str\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&amp;/g, '&')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfor (const item of items) {\n  const feedItems = (item.json.items) || [];\n\n  for (const entry of feedItems) {\n    output.push({\n      json: {\n        id: entry.guid || entry.link,\n        title: entry.title || '',\n        link: entry.link || '',\n        author: (entry.author || '').replace('/u/', ''),\n        contentSnippet: stripHtml(entry.description || entry.content || ''),\n        isoDate: entry.pubDate || ''\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "id": "fb40a8f6-d474-49dd-8af8-b030634e2c1d",
+      "name": "Parse Feed - rss-remotejs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 24
+      },
+      "id": "edd9d967-b0a0-4894-81e8-9a759c7b977e",
+      "name": "Wait - rss-webdev",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        960
+      ],
+      "webhookId": "dd34463a-ce7a-4bb9-b9b4-049e4e1d882a"
+    },
+    {
+      "parameters": {
+        "url": "https://api.rss2json.com/v1/api.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "rss_url",
+              "value": "https://old.reddit.com/r/webdev/new/.rss"
+            },
+            {
+              "name": "api_key",
+              "value": "lodezpmo3aq4izkfqyed9gzcbox2n3nfarjsob0n"
+            },
+            {
+              "name": "count",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "94bed262-629d-4581-bde6-9e59005139df",
+      "name": "rss-webdev",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        960
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfunction stripHtml(str) {\n  if (!str) return '';\n  return str\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&amp;/g, '&')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfor (const item of items) {\n  const feedItems = (item.json.items) || [];\n\n  for (const entry of feedItems) {\n    output.push({\n      json: {\n        id: entry.guid || entry.link,\n        title: entry.title || '',\n        link: entry.link || '',\n        author: (entry.author || '').replace('/u/', ''),\n        contentSnippet: stripHtml(entry.description || entry.content || ''),\n        isoDate: entry.pubDate || ''\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "id": "47baa8a7-415b-4551-9417-4409a3e38848",
+      "name": "Parse Feed - rss-webdev",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 28
+      },
+      "id": "5d9c3df5-80bd-4001-9da6-404cb2850fa1",
+      "name": "Wait - rss-n8n",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        1152
+      ],
+      "webhookId": "1a55fba3-d3ff-48e9-8db1-6842b2f1d189"
+    },
+    {
+      "parameters": {
+        "url": "https://api.rss2json.com/v1/api.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "rss_url",
+              "value": "https://old.reddit.com/r/n8n/new/.rss"
+            },
+            {
+              "name": "api_key",
+              "value": "lodezpmo3aq4izkfqyed9gzcbox2n3nfarjsob0n"
+            },
+            {
+              "name": "count",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2298c2f4-6317-4b97-abc4-b5d7c7e6113e",
+      "name": "rss-n8n",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        1152
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfunction stripHtml(str) {\n  if (!str) return '';\n  return str\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&amp;/g, '&')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfor (const item of items) {\n  const feedItems = (item.json.items) || [];\n\n  for (const entry of feedItems) {\n    output.push({\n      json: {\n        id: entry.guid || entry.link,\n        title: entry.title || '',\n        link: entry.link || '',\n        author: (entry.author || '').replace('/u/', ''),\n        contentSnippet: stripHtml(entry.description || entry.content || ''),\n        isoDate: entry.pubDate || ''\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "id": "e739d151-f51c-47a8-97e6-415bea758cd3",
+      "name": "Parse Feed - rss-n8n",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 32
+      },
+      "id": "41adb8db-e9b7-4f5f-b035-46d232ebba52",
+      "name": "Wait - rss-automation",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        1344
+      ],
+      "webhookId": "d8387c72-34f3-4a38-a70c-1bed6d1316a4"
+    },
+    {
+      "parameters": {
+        "url": "https://api.rss2json.com/v1/api.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "rss_url",
+              "value": "https://old.reddit.com/r/automation/new/.rss"
+            },
+            {
+              "name": "api_key",
+              "value": "lodezpmo3aq4izkfqyed9gzcbox2n3nfarjsob0n"
+            },
+            {
+              "name": "count",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f1104727-725c-42bd-8336-759e959892d1",
+      "name": "rss-automation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        1344
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfunction stripHtml(str) {\n  if (!str) return '';\n  return str\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&amp;/g, '&')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfor (const item of items) {\n  const feedItems = (item.json.items) || [];\n\n  for (const entry of feedItems) {\n    output.push({\n      json: {\n        id: entry.guid || entry.link,\n        title: entry.title || '',\n        link: entry.link || '',\n        author: (entry.author || '').replace('/u/', ''),\n        contentSnippet: stripHtml(entry.description || entry.content || ''),\n        isoDate: entry.pubDate || ''\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "id": "31fbe73a-0794-4538-9648-e6657c3372c7",
+      "name": "Parse Feed - rss-automation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 36
+      },
+      "id": "f2a62754-b386-4554-b612-3e2ae3d74088",
+      "name": "Wait - rss-wordpress",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        1536
+      ],
+      "webhookId": "72a79afe-49a6-4ca5-8002-e94d9aafdb7d"
+    },
+    {
+      "parameters": {
+        "url": "https://api.rss2json.com/v1/api.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "rss_url",
+              "value": "https://old.reddit.com/r/WordPress/new/.rss"
+            },
+            {
+              "name": "api_key",
+              "value": "lodezpmo3aq4izkfqyed9gzcbox2n3nfarjsob0n"
+            },
+            {
+              "name": "count",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "24678d42-7eb3-43cd-b028-91d33d3008af",
+      "name": "rss-wordpress",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        1536
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfunction stripHtml(str) {\n  if (!str) return '';\n  return str\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&amp;/g, '&')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfor (const item of items) {\n  const feedItems = (item.json.items) || [];\n\n  for (const entry of feedItems) {\n    output.push({\n      json: {\n        id: entry.guid || entry.link,\n        title: entry.title || '',\n        link: entry.link || '',\n        author: (entry.author || '').replace('/u/', ''),\n        contentSnippet: stripHtml(entry.description || entry.content || ''),\n        isoDate: entry.pubDate || ''\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "id": "164f9b3d-f0cd-403b-bc0a-4da0bdaf7d94",
+      "name": "Parse Feed - rss-wordpress",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        1536
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 40
+      },
+      "id": "1b54208d-bc37-4a17-ae92-5ea19babb810",
+      "name": "Wait - rss-shopify",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        1728
+      ],
+      "webhookId": "74ffd06d-102a-4cd0-912a-a175807ea28b"
+    },
+    {
+      "parameters": {
+        "url": "https://api.rss2json.com/v1/api.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "rss_url",
+              "value": "https://old.reddit.com/r/Shopify/new/.rss"
+            },
+            {
+              "name": "api_key",
+              "value": "lodezpmo3aq4izkfqyed9gzcbox2n3nfarjsob0n"
+            },
+            {
+              "name": "count",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "420a486f-6678-4d85-abbc-2807f8701732",
+      "name": "rss-shopify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        1728
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfunction stripHtml(str) {\n  if (!str) return '';\n  return str\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&amp;/g, '&')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfor (const item of items) {\n  const feedItems = (item.json.items) || [];\n\n  for (const entry of feedItems) {\n    output.push({\n      json: {\n        id: entry.guid || entry.link,\n        title: entry.title || '',\n        link: entry.link || '',\n        author: (entry.author || '').replace('/u/', ''),\n        contentSnippet: stripHtml(entry.description || entry.content || ''),\n        isoDate: entry.pubDate || ''\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "id": "2ce4d107-1048-42e1-87e1-2a449ed3fbd6",
+      "name": "Parse Feed - rss-shopify",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        1728
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 44
+      },
+      "id": "5ed851d4-2cc4-41e2-900d-05fece26b68e",
+      "name": "Wait - rss-laravel",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        1920
+      ],
+      "webhookId": "03a0a1ec-18a4-4f67-b350-6f019298b4ce"
+    },
+    {
+      "parameters": {
+        "url": "https://api.rss2json.com/v1/api.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "rss_url",
+              "value": "https://old.reddit.com/r/laravel/new/.rss"
+            },
+            {
+              "name": "api_key",
+              "value": "lodezpmo3aq4izkfqyed9gzcbox2n3nfarjsob0n"
+            },
+            {
+              "name": "count",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8b409d74-bc87-416b-96ca-5bddb2c252d5",
+      "name": "rss-laravel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        1920
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfunction stripHtml(str) {\n  if (!str) return '';\n  return str\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&amp;/g, '&')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfor (const item of items) {\n  const feedItems = (item.json.items) || [];\n\n  for (const entry of feedItems) {\n    output.push({\n      json: {\n        id: entry.guid || entry.link,\n        title: entry.title || '',\n        link: entry.link || '',\n        author: (entry.author || '').replace('/u/', ''),\n        contentSnippet: stripHtml(entry.description || entry.content || ''),\n        isoDate: entry.pubDate || ''\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "id": "7035922d-ea6a-4235-b3ab-07bd7383ab0f",
+      "name": "Parse Feed - rss-laravel",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        1920
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.rss2json.com/v1/api.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "rss_url",
+              "value": "={{ $json.url + '.rss' }}"
+            },
+            {
+              "name": "api_key",
+              "value": "lodezpmo3aq4izkfqyed9gzcbox2n3nfarjsob0n"
+            },
+            {
+              "name": "count",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d527c2af-bef2-4e5c-9993-3220edb127e9",
+      "name": "Get Comments for New Leads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2048,
+        1232
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const original = $('Loop Over Leads').item.json;\nconst resp = (items[0] && items[0].json) || {};\nconst output = [];\n\nfunction stripHtml(str) {\n  if (!str) return '';\n  return str\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&amp;/g, '&')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nconst feedItems = resp.items || [];\n\nfor (const entry of feedItems) {\n  const link = entry.link || '';\n\n  // Reddit's comment RSS feed lists the post itself first - skip that, we only want actual comments\n  if (link === original.url || link === (original.url || '') + '/') continue;\n\n  output.push({\n    json: {\n      postId: original.postId,\n      subreddit: original.subreddit,\n      postTitle: original.title,\n      commentId: entry.guid || link,\n      commentAuthor: (entry.author || '').replace('/u/', ''),\n      commentBody: stripHtml(entry.description || entry.content || ''),\n      commentLink: link,\n      createdAt: entry.pubDate || ''\n    }\n  });\n}\n\nreturn output.length ? output : [];"
+      },
+      "id": "d70559c3-964e-48a2-9edb-ce9cf71120dd",
+      "name": "Parse Comments Feed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2272,
+        1232
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Drop AutoModerator / mod boilerplate so only real people's comments continue\nconst output = [];\n\nfor (const item of items) {\n  const c = item.json;\n  const author = (c.commentAuthor || '').toLowerCase();\n  const body = (c.commentBody || '').toLowerCase();\n\n  const isMod = author === 'automoderator'\n    || body.includes('i am a bot, and this action was performed automatically')\n    || body.includes('please contact the moderators of this subreddit');\n\n  if (!isMod) {\n    output.push(item);\n  }\n}\n\nreturn output;"
+      },
+      "id": "bd6a30c6-8db3-4359-be32-9eef9876f2fe",
+      "name": "Remove Mod Comments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2496,
+        1232
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Same keyword lists as the \"Keyword Filter\" node - kept identical on purpose\nconst TECH_KEYWORDS = [\n  'laravel', 'php', 'web developer', 'full stack', 'fullstack',\n  'react', 'next.js', 'nextjs', 'vue', 'node.js', 'nodejs',\n  'wordpress', 'shopify', 'n8n', 'automation', 'workflow automation',\n  'zapier', 'make.com', 'integromat', 'api integration',\n  'ui/ux', 'ux/ui', 'figma', 'web design', 'graphic designer',\n  'frontend', 'front-end', 'backend', 'back-end', 'javascript', 'remote js'\n];\n\nconst HIRING_KEYWORDS = [\n  'hiring', 'looking for', 'need a', 'seeking', 'looking to hire',\n  'job opening', 'now hiring', 'paid gig', 'contract work',\n  'freelancer needed', 'budget', 'urgently need', 'need help with',\n  'looking to pay', 'open position', 'we are hiring', 'job offer'\n];\n\nconst matched = [];\nfor (const item of items) {\n  const c = item.json;\n  const haystack = (c.commentBody || '').toLowerCase();\n\n  const hit = HIRING_KEYWORDS.find(k => haystack.includes(k))\n    || TECH_KEYWORDS.find(k => haystack.includes(k));\n\n  if (hit) {\n    matched.push({ json: { ...c, matchedKeyword: hit } });\n  }\n}\nreturn matched;"
+      },
+      "id": "7a61b8a5-3538-40fc-96d9-f8a3664eecbc",
+      "name": "Hiring-related Comments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2720,
+        1232
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c",
+          "mode": "list",
+          "cachedResultName": "REDDIT TASK 4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1289400014,
+          "mode": "list",
+          "cachedResultName": "comments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13stbxSwkcLpjjcQ9BX-dddXg-oqxJ2bqJiA03Z4yL6c/edit#gid=1289400014"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "postid": "={{ $json.postId }}",
+            "subreddit": "={{ $json.subreddit }}",
+            "posttitle": "={{ $json.postTitle }}",
+            "commentid": "={{ $json.commentId }}",
+            "createdat": "={{ $json.createdAt }}",
+            " commentauthor": "={{ $json.commentAuthor }}",
+            " commentbody": "={{ $json.commentBody }}",
+            " commentlink": "={{ $json.commentLink }}"
+          },
+          "matchingColumns": [
+            "commentid"
+          ],
+          "schema": [
+            {
+              "id": "postid",
+              "displayName": "postid",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subreddit",
+              "displayName": "subreddit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "posttitle",
+              "displayName": "posttitle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "commentid",
+              "displayName": "commentid",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": " commentauthor",
+              "displayName": " commentauthor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": " commentbody",
+              "displayName": " commentbody",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": " commentlink",
+              "displayName": " commentlink",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "createdat",
+              "displayName": "createdat",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "ce870769-3b0d-431f-8afc-c327e30152ab",
+      "name": "Add Comment Leads to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2960,
+        1168
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "H36L6Q8DMgkzun6D",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "34f3b0d9-3407-4ab9-b220-23165f0c6852",
+      "name": "Loop Over Leads",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1600,
+        1120
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "5ecf8474-ec9e-4e82-8df8-2bfa83c1da77",
+      "name": "Wait - Rate Limit",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        1232
+      ],
+      "webhookId": "b1c2d3e4-1111-2222-3333-444455556666"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "has-comment-id",
+              "leftValue": "={{ $json.commentId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b7e25ffe-c9ea-4581-8ed1-5ab84ef12ecb",
+      "name": "Has Hiring Match",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2720,
+        1232
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Wait - rss-hiring",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait - rss-jobs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait - rss-freelance_forehire",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait - rss-salvelabour",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait - rss-remotejs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait - rss-webdev",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait - rss-n8n",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait - rss-automation",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait - rss-wordpress",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait - rss-shopify",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait - rss-laravel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flatten & Extract Fields": {
+      "main": [
+        [
+          {
+            "node": "Keyword Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keyword Filter": {
+      "main": [
+        [
+          {
+            "node": "Skip Already-Seen Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip Already-Seen Posts": {
+      "main": [
+        [
+          {
+            "node": "Save New Job Lead",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save New Job Lead": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Format Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Log": {
+      "main": [
+        [
+          {
+            "node": "Log Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Flatten & Extract Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait - rss-hiring": {
+      "main": [
+        [
+          {
+            "node": "rss-hiring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-hiring": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed - rss-hiring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed - rss-hiring": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Wait - rss-jobs": {
+      "main": [
+        [
+          {
+            "node": "rss-jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-jobs": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed - rss-jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed - rss-jobs": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Wait - rss-freelance_forehire": {
+      "main": [
+        [
+          {
+            "node": "rss-freelance_forehire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-freelance_forehire": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed - rss-freelance_forehire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed - rss-freelance_forehire": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Wait - rss-salvelabour": {
+      "main": [
+        [
+          {
+            "node": "rss-salvelabour",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-salvelabour": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed - rss-salvelabour",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed - rss-salvelabour": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Wait - rss-remotejs": {
+      "main": [
+        [
+          {
+            "node": "rss-remotejs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-remotejs": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed - rss-remotejs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed - rss-remotejs": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 5
+          }
+        ]
+      ]
+    },
+    "Wait - rss-webdev": {
+      "main": [
+        [
+          {
+            "node": "rss-webdev",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-webdev": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed - rss-webdev",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed - rss-webdev": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 6
+          }
+        ]
+      ]
+    },
+    "Wait - rss-n8n": {
+      "main": [
+        [
+          {
+            "node": "rss-n8n",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-n8n": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed - rss-n8n",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed - rss-n8n": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 7
+          }
+        ]
+      ]
+    },
+    "Wait - rss-automation": {
+      "main": [
+        [
+          {
+            "node": "rss-automation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-automation": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed - rss-automation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed - rss-automation": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 8
+          }
+        ]
+      ]
+    },
+    "Wait - rss-wordpress": {
+      "main": [
+        [
+          {
+            "node": "rss-wordpress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-wordpress": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed - rss-wordpress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed - rss-wordpress": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 9
+          }
+        ]
+      ]
+    },
+    "Wait - rss-shopify": {
+      "main": [
+        [
+          {
+            "node": "rss-shopify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-shopify": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed - rss-shopify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed - rss-shopify": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 10
+          }
+        ]
+      ]
+    },
+    "Wait - rss-laravel": {
+      "main": [
+        [
+          {
+            "node": "rss-laravel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss-laravel": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed - rss-laravel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed - rss-laravel": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 11
+          }
+        ]
+      ]
+    },
+    "Get Comments for New Leads": {
+      "main": [
+        [
+          {
+            "node": "Parse Comments Feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Comments Feed": {
+      "main": [
+        [
+          {
+            "node": "Remove Mod Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Mod Comments": {
+      "main": [
+        [
+          {
+            "node": "Hiring-related Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Leads": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Wait - Rate Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait - Rate Limit": {
+      "main": [
+        [
+          {
+            "node": "Get Comments for New Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hiring-related Comments": {
+      "main": [
+        [
+          {
+            "node": "Has Hiring Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Comment Leads to Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Hiring Match": {
+      "main": [
+        [
+          {
+            "node": "Add Comment Leads to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "055f4bbf-e4d4-42eb-b567-e205566cee72",
+  "meta": {
+    "instanceId": "9f45ea004a8719a16829b0a61d3554f7918a9f272ab97cc51535d06a11be9677"
+  },
+  "nodeGroups": [],
+  "id": "1kaztjQN8odNyQJ2",
+  "tags": []
+}

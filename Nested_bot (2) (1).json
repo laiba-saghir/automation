@@ -1,0 +1,2125 @@
+{
+  "name": "Nested_bot",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// Get incoming message\nconst message = $input.first().json['Message '] || \"\";\n\n// Normalize it\nconst normalized = message\n  .toLowerCase()\n  .trim()\n  .replace(/\\s+/g, \" \"); // Remove extra spaces\n\n// Return updated data\nreturn [\n  {\n    json: {\n      ...$json,\n      NormalizedMessage: normalized\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2016,
+        384
+      ],
+      "id": "ee462d78-a810-46f9-9736-5a053b4a357d",
+      "name": "Normalize Message"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -2464,
+        384
+      ],
+      "id": "f510654f-cc2c-43e5-ac56-0e45f3cd713e",
+      "name": "When clicking ‘Execute workflow’",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "11134cd1-ce41-49dc-a78c-9b821b2d6d20",
+              "name": "Phone",
+              "value": "923313859556",
+              "type": "string"
+            },
+            {
+              "id": "69c20860-49b6-4340-abeb-c3f2f44229df",
+              "name": "Message ",
+              "value": "shop",
+              "type": "string"
+            },
+            {
+              "id": "7f20e104-37ef-4967-98e5-29af150fa52c",
+              "name": "Name",
+              "value": "Love Kumar",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -2240,
+        384
+      ],
+      "id": "950c261f-50cf-46f3-9593-5ccc3547158b",
+      "name": "Mock WhatsApp Data"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1792,
+        384
+      ],
+      "id": "c3c40142-d0e5-41fe-8a37-57aa015a8e52",
+      "name": "Read Sessions",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "03496fef-ff71-484d-bb33-1411ecffe5a6",
+              "leftValue": "={{ $json.found }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1344,
+        384
+      ],
+      "id": "8f8ff94e-df0c-48b4-9fac-b035d2b2eae3",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Phone": "={{ $json.Phone }}",
+            "UserName": "={{ $json.Name }}",
+            "CurrentMenu": "={{ $json.CurrentMenu }}",
+            "CurrentLevel": "={{ $json.Level }}",
+            "CurrentPath": "={{ $json.CurrentPath }}",
+            "LastSelection": "Greeting",
+            "Status": "={{ $json.Status }}",
+            "LastUpdated": "={{$now}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "UserName",
+              "displayName": "UserName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentMenu",
+              "displayName": "CurrentMenu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentLevel",
+              "displayName": "CurrentLevel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentPath",
+              "displayName": "CurrentPath",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastSelection",
+              "displayName": "LastSelection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastUpdated",
+              "displayName": "LastUpdated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1120,
+        464
+      ],
+      "id": "c39e0feb-f36b-4a78-81ea-a4546c94f2d8",
+      "name": "Create Session",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const incomingUser = $(\"Normalize Message\").first().json;\n\nconst phone = String(incomingUser.Phone).trim();\n\nconst sessions = $input.all();\n\nconst found = sessions.some(item => {\n  const sheetPhone = String(item.json.Phone).trim();\n  return sheetPhone === phone;\n});\n\nreturn [\n  {\n    json: {\n      ...incomingUser,\n      found\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1568,
+        384
+      ],
+      "id": "64c97c90-881f-40ce-8666-2ec6ab9dd95e",
+      "name": "Find Session"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -896,
+        384
+      ],
+      "id": "01447c5f-5636-4ff3-ac77-02fc5445fefb",
+      "name": "Load Current Session",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const phone = $(\"Normalize Message\").first().json.Phone;\n\nconst rows = $input.all();\n\nconst session = rows.find(\n    item => String(item.json.Phone).trim() === String(phone).trim()\n);\n\nif (!session) {\n    throw new Error(\"Session not found.\");\n}\n\nreturn [\n{\n    json:{\n        ...$(\"Normalize Message\").first().json,\n        ...session.json\n    }\n}\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -672,
+        384
+      ],
+      "id": "25cc726a-3286-46be-9222-221bdada6049",
+      "name": "Current Session"
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 5,
+        "output": "={{$json.routeIndex}}"
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -224,
+        336
+      ],
+      "id": "2c60d845-a806-44ad-b16f-7e7cd282e181",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const msg = $json.NormalizedMessage.toLowerCase().trim();\n\nlet output = 4;\n\nif ([\"hi\", \"hello\", \"hey\", \"start\", \"menu\"].includes(msg)) {\n    output = 0;\n}\nelse if (msg === \"back\") {\n    output = 1;\n}\nelse if ([\"main\", \"main menu\", \"home\"].includes(msg)) {\n    output = 2;\n}\nelse if ([\"shop\", \"shop now\", \"buy\"].includes(msg)) {\n    output = 3;\n}\n\nreturn {\n    json: {\n        ...$json,\n        routeIndex: output\n    }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        384
+      ],
+      "id": "86ca3b58-21fb-4820-9485-b8520f633070",
+      "name": "Detect Intent"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 203992623,
+          "mode": "list",
+          "cachedResultName": "menu",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=203992623"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        0,
+        0
+      ],
+      "id": "538159cc-5526-4c3c-85a7-fc8c9e8a3528",
+      "name": "Load Main Menu",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\n\n// Keep only Main menu items\nconst menu = rows\n  .filter(r =>\n    r.json.ParentMenu === \"Main\" &&\n    r.json.Active === \"TRUE\"\n  )\n  .sort((a,b)=>Number(a.json.SortOrder)-Number(b.json.SortOrder));\n\nlet reply = \"👋 Welcome to Kimera Chems!\\n\\n\";\nreply += \"Please choose one option:\\n\\n\";\n\nmenu.forEach((item,index)=>{\n    reply += `${index+1}. ${item.json.Option}\\n`;\n});\n\nreply += \"\\n⬅ Back\";\nreply += \"\\n🏠 Main Menu\";\nreply += \"\\n🛒 Shop Now\";\n\nreturn [{\n    json:{\n        ...$(\"Current Session\").first().json,\n        Reply:reply\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "d55412cd-300f-4a69-8daa-ab03ee621893",
+      "name": "Build Main Menu"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Load Main Menu').item.json.row_number }}",
+            "CurrentMenu": "Main",
+            "CurrentLevel": "0",
+            "CurrentPath": "Main",
+            "LastSelection": "Greeting"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "UserName",
+              "displayName": "UserName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentMenu",
+              "displayName": "CurrentMenu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentLevel",
+              "displayName": "CurrentLevel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentPath",
+              "displayName": "CurrentPath",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastSelection",
+              "displayName": "LastSelection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastUpdated",
+              "displayName": "LastUpdated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        0
+      ],
+      "id": "5c21d3e3-8322-46c3-98c5-47cece19cdf4",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1244596805402461",
+        "recipientPhoneNumber": "+923458015289",
+        "textBody": "={{ $('Build Main Menu').item.json.Reply }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "id": "c56024bd-33b7-4c1c-8e2d-1c7a8b800438",
+      "name": "Send message",
+      "webhookId": "ec400caf-12f1-45e0-a9fb-bc106b0bbc12",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "sbykemPeHvo6NJO2",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 203992623,
+          "mode": "list",
+          "cachedResultName": "menu",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=203992623"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        0,
+        384
+      ],
+      "id": "64744b36-5c6b-41f0-a71f-88dd22b1dbb2",
+      "name": "Load Main Menu1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\n\n// Only Main menu items\nconst menu = rows\n  .filter(item =>\n    item.json.ParentMenu === \"Main\" &&\n    String(item.json.Active).toUpperCase() === \"TRUE\"\n  )\n  .sort((a, b) => Number(a.json.SortOrder) - Number(b.json.SortOrder));\n\nlet reply = \"🏠 Main Menu\\n\\n\";\nreply += \"Please choose one option:\\n\\n\";\n\nmenu.forEach((item, index) => {\n  reply += `${index + 1}. ${item.json.Option}\\n`;\n});\n\nreply += \"\\n\";\nreply += \"⬅ Back\\n\";\nreply += \"🏠 Main Menu\\n\";\nreply += \"🛒 Shop Now\";\n\nreturn [\n{\n  json:{\n      ...$(\"Current Session\").first().json,\n      Reply: reply,\n      CurrentMenu: \"Main\",\n      CurrentPath: \"Main\",\n      Level: 0\n  }\n}\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        384
+      ],
+      "id": "19c8a0cd-7b39-4f42-8615-72020df4e744",
+      "name": "Build Main Menu Message"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $json.row_number }}",
+            "CurrentMenu": "Main",
+            "CurrentLevel": "0",
+            "CurrentPath": "Main",
+            "LastSelection": "Main Menu"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "UserName",
+              "displayName": "UserName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentMenu",
+              "displayName": "CurrentMenu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentLevel",
+              "displayName": "CurrentLevel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentPath",
+              "displayName": "CurrentPath",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastSelection",
+              "displayName": "LastSelection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastUpdated",
+              "displayName": "LastUpdated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        384
+      ],
+      "id": "48415078-ff61-4df2-9d42-9a44edf291cb",
+      "name": "Update row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 203992623,
+          "mode": "list",
+          "cachedResultName": "menu",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=203992623"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        0,
+        816
+      ],
+      "id": "b6bc3f16-58ec-47f1-be90-544253e089c5",
+      "name": "Read Menu",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const session = $(\"Current Session\").first().json;\n\nconst currentMenu = String(session.CurrentMenu).trim();\n\nconst userSelection = String(session.NormalizedMessage).trim().toLowerCase();\n\nconst rows = $input.all();\n\nconst selected = rows.find(row => {\n\n    const parent = String(row.json.ParentMenu).trim();\n\n    const option = String(row.json.Option).trim().toLowerCase();\n\n    return (\n        parent === currentMenu &&\n        option === userSelection &&\n        String(row.json.Active).toUpperCase() === \"TRUE\"\n    );\n\n});\n\nif (!selected) {\n\n    return [{\n        json:{\n            found:false,\n            ...session\n        }\n    }];\n\n}\n\nreturn [{\n    json:{\n        found:true,\n\n        ...session,\n\n        MenuID:selected.json.MenuID,\n\n        ParentMenu:selected.json.ParentMenu,\n\n        Option:selected.json.Option,\n\n        NextMenu:selected.json.NextMenu,\n\n        Level:selected.json.Level,\n\n        ReplyType:selected.json.ReplyType,\n\n        ReplyText:selected.json.ReplyText,\n\n        URL:selected.json.URL\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        816
+      ],
+      "id": "7ab6c655-7470-4eaf-a1e5-d1a7562598f8",
+      "name": "Find Selected Menu"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "71ffaffc-530b-4934-a2ef-3458d6fcc67e",
+              "leftValue": "={{ $json.found }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        896
+      ],
+      "id": "d4ab2964-655d-42f9-bca6-41bf28b69f7f",
+      "name": "Menu Found?"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1244596805402461",
+        "recipientPhoneNumber": "+923458015289",
+        "textBody": "❌ Invalid option.  \nPlease choose one of the available menu options.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        992
+      ],
+      "id": "f811b6c7-ec20-42db-acff-feadccaf5990",
+      "name": "Send message1",
+      "webhookId": "ec400caf-12f1-45e0-a9fb-bc106b0bbc12",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "sbykemPeHvo6NJO2",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $json.row_number }}",
+            "CurrentMenu": "={{$json.NextMenu}}",
+            "CurrentPath": "={{$json.CurrentPath}} > {{$json.Option}}",
+            "CurrentLevel": "={{$json.Level}}",
+            "LastSelection": "={{$json.Option}}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "UserName",
+              "displayName": "UserName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentMenu",
+              "displayName": "CurrentMenu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentLevel",
+              "displayName": "CurrentLevel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentPath",
+              "displayName": "CurrentPath",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastSelection",
+              "displayName": "LastSelection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastUpdated",
+              "displayName": "LastUpdated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        800
+      ],
+      "id": "f9e27e79-b142-4ec8-a906-8a3d678754ce",
+      "name": "Update Session",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "output": "={{\n$json.ReplyType === \"menu\" ? 0 :\n$json.ReplyType === \"url\" ? 1 :\n$json.ReplyType === \"text\" ? 2 :\n$json.ReplyType === \"agent\" ? 3 :\n2\n}}"
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        1024,
+        848
+      ],
+      "id": "e5c09075-39db-45e2-976c-53699a7ae7dc",
+      "name": "Reply Type"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 203992623,
+          "mode": "list",
+          "cachedResultName": "menu",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=203992623"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1248,
+        592
+      ],
+      "id": "5e044623-5d9a-4e8f-aa7a-d76400f7c76f",
+      "name": "Load Next Menu",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const current = $(\"Find Selected Menu\").first().json.NextMenu;\n\nconst rows = $input.all();\n\nconst menu = rows\n.filter(r =>\n    r.json.ParentMenu === current &&\n    String(r.json.Active).toUpperCase()==\"TRUE\"\n)\n.sort((a,b)=>\n    Number(a.json.SortOrder)-Number(b.json.SortOrder)\n);\n\nconst title = $(\"Find Selected Menu\").first().json.ReplyText;\n\nlet reply = \"📋 \" + title + \"\\n\\n\";\n\nmenu.forEach((item,index)=>{\n\n    reply += `${index+1}. ${item.json.Option}\\n`;\n\n});\n\nreply += \"\\n⬅ Back\";\nreply += \"\\n🏠 Main Menu\";\nreply += \"\\n🛒 Shop Now\";\n\nreturn [{\njson:{\n...$(\"Find Selected Menu\").first().json,\nReply:reply\n}\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        592
+      ],
+      "id": "3d643621-56cf-4cb3-b1e9-dc37d1035f53",
+      "name": "Build Next Menu"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\njson:{\n...$json,\nReply:\n`${$json.ReplyText}\n\n${$json.URL}`\n}\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        784
+      ],
+      "id": "c2c4756b-8db4-4eca-af6e-334c9302a160",
+      "name": "Build URL Reply"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1244596805402461",
+        "recipientPhoneNumber": "+923458015289",
+        "textBody": "={{ $('Build Main Menu').item.json.Reply }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        384
+      ],
+      "id": "e19f9c6e-6178-4c62-9a7c-f96cd1f65bb9",
+      "name": "Send message2",
+      "webhookId": "ec400caf-12f1-45e0-a9fb-bc106b0bbc12",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "sbykemPeHvo6NJO2",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1244596805402461",
+        "recipientPhoneNumber": "+923458015289",
+        "textBody": "={{ $('Build Main Menu').item.json.Reply }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1600,
+        592
+      ],
+      "id": "7a891964-eb10-4442-84c0-ceb9c6833e33",
+      "name": "Send message3",
+      "webhookId": "ec400caf-12f1-45e0-a9fb-bc106b0bbc12",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "sbykemPeHvo6NJO2",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1244596805402461",
+        "recipientPhoneNumber": "+923458015289",
+        "textBody": "={{ $('Build Main Menu').item.json.Reply }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        784
+      ],
+      "id": "42087a3b-3a3d-472f-b0b4-0b0829c8eb28",
+      "name": "Send message4",
+      "webhookId": "ec400caf-12f1-45e0-a9fb-bc106b0bbc12",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "sbykemPeHvo6NJO2",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1244596805402461",
+        "recipientPhoneNumber": "+923458015289",
+        "textBody": "={{ $('Build Main Menu').item.json.Reply }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        992
+      ],
+      "id": "50ef501f-cda3-4581-b5f9-5e292f9964fd",
+      "name": "Send message5",
+      "webhookId": "ec400caf-12f1-45e0-a9fb-bc106b0bbc12",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "sbykemPeHvo6NJO2",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\njson:{\n...$json,\nReply:\n`${$json.ReplyText}\n\nOur support team will contact you shortly.`\n}\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        1168
+      ],
+      "id": "d9dd6e28-a853-478b-8b31-7c2a12f6d5e0",
+      "name": "Agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\njson:{\n...$json,\nReply:$json.ReplyText\n}\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        992
+      ],
+      "id": "025a1ac9-77a1-4b0a-993a-4be26f662fa5",
+      "name": "Text"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1244596805402461",
+        "recipientPhoneNumber": "+923458015289",
+        "textBody": "={{ $('Build Main Menu').item.json.Reply }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1456,
+        1168
+      ],
+      "id": "89611b0a-98cf-4990-a531-ea74f10442c3",
+      "name": "Send message6",
+      "webhookId": "ec400caf-12f1-45e0-a9fb-bc106b0bbc12",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "sbykemPeHvo6NJO2",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        864,
+        880
+      ],
+      "id": "833a2f83-1920-44a5-8c1a-c6a8a2d53dba",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const session = $(\"Current Session\").first().json;\n\nconst path = session.CurrentPath.split(\" > \");\n\nif (path.length <= 1) {\n\n    return [{\n        json: {\n            ...session,\n            CurrentMenu: \"Main\",\n            CurrentPath: \"Main\",\n            CurrentLevel: 0\n        }\n    }];\n}\n\n// Remove current menu\npath.pop();\n\nconst previousMenu = path[path.length - 1];\n\nreturn [{\n    json: {\n        ...session,\n        CurrentMenu: previousMenu,\n        CurrentPath: path.join(\" > \"),\n        CurrentLevel: path.length - 1\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        192
+      ],
+      "id": "23db0ee5-c4e3-4d3f-b8f3-21926cbaf5b3",
+      "name": "Calculate Previous Menu"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $json.row_number }}",
+            "CurrentMenu": "={{$json.CurrentMenu}}",
+            "CurrentPath": "={{$json.CurrentPath}}",
+            "CurrentLevel": "={{$json.CurrentLevel}}",
+            "LastSelection": "Back"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "UserName",
+              "displayName": "UserName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentMenu",
+              "displayName": "CurrentMenu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentLevel",
+              "displayName": "CurrentLevel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentPath",
+              "displayName": "CurrentPath",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastSelection",
+              "displayName": "LastSelection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastUpdated",
+              "displayName": "LastUpdated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        192
+      ],
+      "id": "2f6d6062-08c9-42a8-928e-09804491aa42",
+      "name": "Update Previous Session",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        192
+      ],
+      "id": "f292a7a6-c0c7-4791-91a4-10716c8be410",
+      "name": "Load Previous Menu",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const session = $(\"Calculate Previous Menu\").first().json;\n\nconst rows = $input.all();\n\nconst menu = rows\n.filter(r =>\n    r.json.ParentMenu === session.CurrentMenu &&\n    String(r.json.Active).toUpperCase() === \"TRUE\"\n)\n.sort((a,b)=>Number(a.json.SortOrder)-Number(b.json.SortOrder));\n\nlet reply = `📋 ${session.CurrentMenu}\\n\\n`;\n\nmenu.forEach((item,index)=>{\n    reply += `${index + 1}. ${item.json.Option}\\n`;\n});\n\nreply += \"\\n⬅ Back\";\nreply += \"\\n🏠 Main Menu\";\nreply += \"\\n🛒 Shop Now\";\n\nreturn [{\n    json:{\n        ...session,\n        Reply:reply\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        192
+      ],
+      "id": "334aed02-2a92-43d7-8073-08041a23bf2c",
+      "name": "Build Previous Menu Message"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1244596805402461",
+        "recipientPhoneNumber": "+923458015289",
+        "textBody": "={{ $('Build Main Menu').item.json.Reply }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        192
+      ],
+      "id": "6bb8e1a9-435a-495d-93a3-dc26e302d03a",
+      "name": "Send message7",
+      "webhookId": "ec400caf-12f1-45e0-a9fb-bc106b0bbc12",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "sbykemPeHvo6NJO2",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return {\n  json: {\n    ...$json,\n    Reply:\n`🛒 Welcome to Kimera Chems!\n\nYou can browse all our products here:\n\nhttps://kimerachems.co\n\nIf you need any assistance, simply type \"menu\" to return to the main menu.`\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        576
+      ],
+      "id": "00ea19d1-89c4-44fc-b7e3-52e308495955",
+      "name": "Build Shop Reply"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM",
+          "mode": "list",
+          "cachedResultName": "whatsapp bot data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tgcnubkyeg7U4GSbHILC_EQmGhXj-FEsZMHTL1Pt-cM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $json.row_number }}",
+            "LastSelection": "Shop Now",
+            "LastUpdated": "={{$now}}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "UserName",
+              "displayName": "UserName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentMenu",
+              "displayName": "CurrentMenu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentLevel",
+              "displayName": "CurrentLevel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CurrentPath",
+              "displayName": "CurrentPath",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastSelection",
+              "displayName": "LastSelection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastUpdated",
+              "displayName": "LastUpdated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        576
+      ],
+      "id": "d4f74025-4c3a-4b29-a5e1-cab766a0532d",
+      "name": "Update row in sheet2",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rvRjo7iimhekiML7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "path": "92de4c08-6035-4dcc-8d9d-9ea3a6d83101",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -2464,
+        752
+      ],
+      "id": "b01a74fe-dbe1-4b75-ae36-8162a06ab930",
+      "name": "Webhook",
+      "webhookId": "92de4c08-6035-4dcc-8d9d-9ea3a6d83101"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "53484d1f-ae58-43bd-9446-3997550f7a89",
+              "leftValue": "={{ $json.query[\"hub.verify_token\"] }}\n",
+              "rightValue": "=kimera_verify_2026\n",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -2256,
+        752
+      ],
+      "id": "a28863a4-3573-47e6-8983-92934c5abafe",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query[\"hub.challenge\"] }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -2016,
+        640
+      ],
+      "id": "869e9d3d-1c84-4499-aaf9-946d66b938bc",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Forbidden",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -2016,
+        864
+      ],
+      "id": "69e4d4c0-df41-46ce-84d0-e44c9fc8b2bc",
+      "name": "Respond to Webhook1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Mock WhatsApp Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Message": {
+      "main": [
+        [
+          {
+            "node": "Read Sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock WhatsApp Data": {
+      "main": [
+        [
+          {
+            "node": "Normalize Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Sessions": {
+      "main": [
+        [
+          {
+            "node": "Find Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Load Current Session",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Session": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Session": {
+      "main": [
+        [
+          {
+            "node": "Load Current Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Current Session": {
+      "main": [
+        [
+          {
+            "node": "Current Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Current Session": {
+      "main": [
+        [
+          {
+            "node": "Detect Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Intent": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Load Main Menu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calculate Previous Menu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Load Main Menu1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Shop Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Menu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Main Menu": {
+      "main": [
+        [
+          {
+            "node": "Build Main Menu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Main Menu": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Main Menu1": {
+      "main": [
+        [
+          {
+            "node": "Build Main Menu Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Main Menu Message": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Menu": {
+      "main": [
+        [
+          {
+            "node": "Find Selected Menu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Selected Menu": {
+      "main": [
+        [
+          {
+            "node": "Menu Found?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Menu Found?": {
+      "main": [
+        [
+          {
+            "node": "Update Session",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Session": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply Type": {
+      "main": [
+        [
+          {
+            "node": "Load Next Menu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build URL Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Next Menu": {
+      "main": [
+        [
+          {
+            "node": "Build Next Menu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Send message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Next Menu": {
+      "main": [
+        [
+          {
+            "node": "Send message3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build URL Reply": {
+      "main": [
+        [
+          {
+            "node": "Send message4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text": {
+      "main": [
+        [
+          {
+            "node": "Send message5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent": {
+      "main": [
+        [
+          {
+            "node": "Send message6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Reply Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Previous Menu": {
+      "main": [
+        [
+          {
+            "node": "Update Previous Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Previous Session": {
+      "main": [
+        [
+          {
+            "node": "Load Previous Menu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Previous Menu": {
+      "main": [
+        [
+          {
+            "node": "Build Previous Menu Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Previous Menu Message": {
+      "main": [
+        [
+          {
+            "node": "Send message7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Shop Reply": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Mock WhatsApp Data",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "d973b3ea-b7eb-4600-b4a6-9c200fbf1ee1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f4292d1e5938f657e5972c649aec3ae5fe44fc42f8e6c323714fae9971ea5a40"
+  },
+  "nodeGroups": [],
+  "id": "LttNuSxrl00EP9HL",
+  "tags": []
+}

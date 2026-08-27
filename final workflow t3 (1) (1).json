@@ -1,0 +1,446 @@
+{
+  "name": "final workflow t3",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f3c5d865-44ab-4adf-b3d6-8d9381cec303",
+      "name": "Start (Manual Trigger)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1344,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// STEP 1: Build the list of search queries\n// Edit these two arrays to control how many leads you get.\n// More cities x more categories = more leads.\n\nconst cities = [\n  \"Karachi\", \"Lahore\", \"Islamabad\", \"Rawalpindi\", \"Faisalabad\",\n  \"Multan\", \"Peshawar\", \"Quetta\", \"Sialkot\", \"Gujranwala\"\n];\n\nconst categories = [\n  \"restaurants\", \"software houses\", \"hospitals\", \"clinics\",\n  \"hotels\", \"real estate agencies\", \"clothing stores\",\n  \"dental clinics\", \"law firms\", \"gyms\"\n];\n\nconst queries = [];\nfor (const city of cities) {\n  for (const category of categories) {\n    queries.push({\n      json: {\n        query: `${category} in ${city}, Pakistan`,\n        city,\n        category\n      }\n    });\n  }\n}\n\n// 10 cities x 10 categories = 100 queries\n// Each query returns ~20 results from Serper = up to 2000 leads\nreturn queries;"
+      },
+      "id": "e720272e-7f2b-47dd-a1bc-c67527f61094",
+      "name": "Build Search Query List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1120,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "15b63b0f-e8f9-453c-b735-4d8eb3884d31",
+      "name": "Loop Through Queries (1 at a time)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -896,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://serpapi.com/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "engine",
+              "value": "google_maps"
+            },
+            {
+              "name": "q",
+              "value": "={{ $json.query }}"
+            },
+            {
+              "name": "api_key",
+              "value": "a5d0312aeafcd9b055f2c126406f0f4d114842ab5f26d9b0285434fb5e5d9e10"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "ef73bf1f-2352-4e2f-8d53-688b00d9dc18",
+      "name": "Call Serper Maps API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -672,
+        128
+      ],
+      "notes": "Set up a credential called 'serperApi' with your serper.dev API key, OR replace the header value directly with your key string."
+    },
+    {
+      "parameters": {
+        "jsCode": "// STEP 2: Pull the 'local_results' array out of the SerpApi response\n// and turn each place into its own item\nconst response = $input.first().json;\nconst places = response.local_results || [];\n\nreturn places.map(place => ({\n  json: {\n    companyName: place.title || \"\",\n    phoneNumber: place.phone || \"\",\n    website: place.website || \"\",\n    googleMapsUrl: place.place_id\n      ? `https://www.google.com/maps/place/?q=place_id:${place.place_id}`\n      : (place.link || \"\"),\n    address: place.address || \"\",\n    email: \"\" // filled in later if found on website\n  }\n}));"
+      },
+      "id": "ba1189be-fa81-47d5-9bbc-1b5aad691411",
+      "name": "Extract Business Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.website }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "id": "e51afa03-4567-4b8c-bd3f-35108162ca85"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "561b7ffe-4d5c-4827-be17-8974b2843f26",
+      "name": "Has Website?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.website }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 8000
+        }
+      },
+      "id": "9c47784f-45af-4def-978b-fe1897589077",
+      "name": "Fetch Website HTML",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ],
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "notes": "neverError=true so a broken/slow website does not stop the workflow."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// STEP 3: Look for an email address in this website's HTML\n// Runs once per lead (not once for the whole batch) so no leads get silently dropped\nconst html = ($json.data || \"\").toString();\nconst emailMatch = html.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}/);\n\nconst lead = $('Extract Business Fields').item.json;\nlead.email = emailMatch ? emailMatch[0] : \"\";\n\nreturn { json: lead };"
+      },
+      "id": "b59c97da-0a86-4dfa-b256-9aec40013fb7",
+      "name": "Extract Email From HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1P_1gMKMZC4rO6IdJYIB0gGGWfO-wUZp21JfiLQCL3_E",
+          "mode": "list",
+          "cachedResultName": "task 3",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1P_1gMKMZC4rO6IdJYIB0gGGWfO-wUZp21JfiLQCL3_E/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sLh2Xj2WG4E5MTsjGa-zgjIK5G7koFdJysH8NVwtqow/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "CompanyName": "={{$json.companyName}}",
+            "PhoneNumber": "={{ $json.phoneNumber}}",
+            "WebsiteURL": "={{$json.website}}",
+            "GoogleMapsURL": "={{$json.googleMapsUrl}}",
+            "Email": "={{$json.email}}"
+          },
+          "matchingColumns": [
+            "GoogleMapsURL"
+          ],
+          "schema": [
+            {
+              "id": "CompanyName",
+              "displayName": "CompanyName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "PhoneNumber",
+              "displayName": "PhoneNumber",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "WebsiteURL",
+              "displayName": "WebsiteURL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "GoogleMapsURL",
+              "displayName": "GoogleMapsURL",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "f1bdef2f-4ed0-41a1-9844-951dd53c61c5",
+      "name": "Append Lead To Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        464,
+        128
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "H36L6Q8DMgkzun6D",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 2
+      },
+      "id": "309deed0-31bd-4d68-a04e-9b4ab5c682a7",
+      "name": "Wait (avoid rate limits)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        688,
+        128
+      ],
+      "webhookId": "93df5c3d-7fb3-449b-bec2-ede1e5e34e34"
+    },
+    {
+      "parameters": {
+        "jsCode": "// STEP 4: Collapse this query's leads (could be 0 to 20 items) into exactly 1 item.\n// This is the critical fix: \"Loop Through Queries\" was sent 1 query and must\n// receive exactly 1 item back, otherwise its internal completed-count vs\n// total-count check gets confused and it ends the loop early.\nreturn [{\n  json: {\n    queryComplete: true,\n    leadsProcessedThisQuery: $input.all().length\n  }\n}];"
+      },
+      "id": "5fe7ddfb-a0f4-47a9-872c-4eb7056ee822",
+      "name": "Collapse To One Item",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        128
+      ]
+    }
+  ],
+  "pinData": {
+    "Start (Manual Trigger)": [
+      {
+        "json": {
+          "isArtificialRecoveredEventItem": true
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Start (Manual Trigger)": {
+      "main": [
+        [
+          {
+            "node": "Build Search Query List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Search Query List": {
+      "main": [
+        [
+          {
+            "node": "Loop Through Queries (1 at a time)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Through Queries (1 at a time)": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Call Serper Maps API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Serper Maps API": {
+      "main": [
+        [
+          {
+            "node": "Extract Business Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Business Fields": {
+      "main": [
+        [
+          {
+            "node": "Has Website?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Website?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Website HTML",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append Lead To Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Website HTML": {
+      "main": [
+        [
+          {
+            "node": "Extract Email From HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Email From HTML": {
+      "main": [
+        [
+          {
+            "node": "Append Lead To Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Lead To Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "Wait (avoid rate limits)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait (avoid rate limits)": {
+      "main": [
+        [
+          {
+            "node": "Collapse To One Item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collapse To One Item": {
+      "main": [
+        [
+          {
+            "node": "Loop Through Queries (1 at a time)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a00d49f1-81a9-41fa-8500-32e60738416e",
+  "meta": {
+    "instanceId": "9f45ea004a8719a16829b0a61d3554f7918a9f272ab97cc51535d06a11be9677"
+  },
+  "nodeGroups": [],
+  "id": "V24s30MLD8lpTgQF",
+  "tags": []
+}
